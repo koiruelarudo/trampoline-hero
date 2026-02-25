@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>トランポリン勇者</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Zen+Dots&family=M+PLUS+Rounded+1c:wght@400;700;900&display=swap');
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: #0a0a1a;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh;
+    font-family: 'M PLUS Rounded 1c', sans-serif;
+    overflow: hidden; touch-action: none;
+  }
+  #gameWrapper {
+    position: relative; width: 390px; height: 700px;
+    overflow: hidden; border-radius: 24px;
+    box-shadow: 0 0 60px rgba(100,200,255,0.3), 0 0 120px rgba(255,100,200,0.15);
+  }
+  canvas { display: block; border-radius: 24px; }
+
+  #ui {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 14px 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; z-index: 10;
+  }
+  #score { font-family:'Zen Dots',sans-serif; font-size:26px; color:#fff; text-shadow:0 0 20px rgba(100,220,255,0.8); }
+  #scoreLabel { font-size:10px; color:rgba(255,255,255,0.6); letter-spacing:2px; }
+  #lives { font-size:20px; }
+  #coinDisplay {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    background: rgba(0,0,0,0.5); border: 1px solid rgba(255,215,0,0.4);
+    border-radius: 20px; padding: 4px 14px;
+    font-size: 14px; font-weight: 900; color: #ffd700;
+    text-shadow: 0 0 10px rgba(255,215,0,0.5);
+    pointer-events: none; z-index: 10; white-space: nowrap;
+  }
+  #comboDisplay {
+    position: absolute; top: 72px; left: 50%; transform: translateX(-50%);
+    font-family:'Zen Dots',sans-serif; font-size:18px; color:#ffdd00;
+    text-shadow: 0 0 20px rgba(255,200,0,0.8);
+    pointer-events: none; z-index: 15; opacity:0; transition:opacity 0.3s; white-space:nowrap;
+  }
+  #comboDisplay.show { opacity:1; }
+
+  .screen {
+    position: absolute; inset: 0; border-radius: 24px;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    z-index: 20; overflow-y: auto; padding: 20px 16px;
+  }
+  .screen.active { display: flex; }
+  .screen::-webkit-scrollbar { display:none; }
+
+  #screenTitle { background: linear-gradient(160deg, rgba(8,8,28,0.97), rgba(18,4,36,0.97)); }
+  #screenTitle h1 {
+    font-family:'Zen Dots',sans-serif; font-size:32px; color:#fff;
+    text-align:center; line-height:1.2; margin-bottom:6px;
+    text-shadow: 0 0 30px rgba(100,220,255,1), 0 0 60px rgba(255,100,200,0.5);
+  }
+  .hero-bounce { font-size:70px; margin:14px 0; animation:floatHero 1.5s ease-in-out infinite; }
+  @keyframes floatHero { 0%,100%{transform:translateY(0)} 45%{transform:translateY(-28px)} }
+  .subtitle { color:rgba(255,255,255,0.65); font-size:13px; text-align:center; line-height:1.9; margin-bottom:20px; }
+
+  .btn-row { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .btn {
+    border:none; color:white; font-family:'M PLUS Rounded 1c',sans-serif;
+    font-weight:900; border-radius:50px; cursor:pointer;
+    transition:transform 0.1s; letter-spacing:1px;
+  }
+  .btn:active { transform:scale(0.94); }
+  .btn-primary { background:linear-gradient(135deg,#00d4ff,#8b00ff); font-size:17px; padding:13px 36px; box-shadow:0 6px 24px rgba(0,212,255,0.4); }
+  .btn-gacha   { background:linear-gradient(135deg,#ffaa00,#ff4400); font-size:15px; padding:11px 26px; box-shadow:0 6px 20px rgba(255,150,0,0.4); }
+  .btn-danger  { background:linear-gradient(135deg,#ff4488,#ff8c00); font-size:15px; padding:11px 26px; box-shadow:0 6px 20px rgba(255,68,136,0.4); }
+  .btn-back    { background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.2); font-size:13px; padding:9px 22px; }
+  .hint { margin-top:14px; color:rgba(255,255,255,0.35); font-size:11px; text-align:center; letter-spacing:1px; }
+
+  #screenGameover { background:linear-gradient(160deg, rgba(28,4,18,0.97), rgba(8,8,28,0.97)); }
+  #screenGameover h2 { font-family:'Zen Dots',sans-serif; font-size:28px; color:#ff4488; text-shadow:0 0 20px rgba(255,68,136,0.7); margin-bottom:6px; }
+  #finalScore { font-family:'Zen Dots',sans-serif; font-size:50px; color:#fff; text-shadow:0 0 30px rgba(100,220,255,0.8); margin:4px 0; }
+  #highScoreDisplay { color:rgba(255,255,255,0.4); font-size:12px; margin-bottom:6px; }
+  #earnedCoins { background:rgba(255,215,0,0.12); border:1px solid rgba(255,215,0,0.3); border-radius:12px; padding:8px 18px; margin-bottom:18px; font-size:14px; color:#ffd700; font-weight:900; }
+
+  /* ガチャ画面 */
+  #screenGacha { background:linear-gradient(160deg, rgba(6,2,20,0.98), rgba(20,5,40,0.98)); justify-content:flex-start; padding-top:24px; }
+  #screenGacha h2 { font-family:'Zen Dots',sans-serif; font-size:24px; color:#fff; text-shadow:0 0 20px rgba(255,150,0,0.8); margin-bottom:6px; text-align:center; }
+  .gacha-coins { background:rgba(255,215,0,0.12); border:1px solid rgba(255,215,0,0.3); border-radius:20px; padding:4px 16px; margin-bottom:14px; font-size:13px; color:#ffd700; font-weight:900; }
+
+  .gacha-options { display:flex; gap:10px; width:100%; margin-bottom:16px; }
+  .gacha-card { flex:1; background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:12px 8px; text-align:center; cursor:pointer; transition:transform 0.15s,border-color 0.15s; }
+  .gacha-card:hover { transform:translateY(-3px); border-color:rgba(255,200,0,0.5); }
+  .gacha-card .gc-title { font-size:13px; font-weight:900; color:#fff; margin-bottom:4px; }
+  .gacha-card .gc-cost  { font-size:18px; font-weight:900; color:#ffd700; }
+  .gacha-card .gc-sub   { font-size:10px; color:rgba(255,255,255,0.45); margin-top:2px; }
+  .gacha-card .gc-rates { font-size:9px; color:rgba(255,255,255,0.3); margin-top:6px; line-height:1.7; }
+
+  .section-label { font-size:11px; color:rgba(255,255,255,0.4); margin-bottom:8px; text-align:center; letter-spacing:2px; width:100%; }
+
+  .shop-items { display:flex; gap:8px; width:100%; margin-bottom:14px; flex-wrap:wrap; justify-content:center; }
+  .shop-item { background:linear-gradient(135deg,rgba(0,80,180,0.2),rgba(80,0,180,0.2)); border:1px solid rgba(100,150,255,0.25); border-radius:12px; padding:9px 10px; text-align:center; cursor:pointer; min-width:78px; transition:transform 0.12s,border-color 0.12s; }
+  .shop-item:hover { transform:translateY(-2px); border-color:rgba(100,200,255,0.6); }
+  .shop-item .si-coins { font-size:15px; font-weight:900; color:#ffd700; }
+  .shop-item .si-price { font-size:10px; color:rgba(255,255,255,0.45); margin-top:2px; }
+  .shop-item .si-badge { font-size:9px; background:rgba(255,60,60,0.65); border-radius:6px; padding:1px 5px; color:#fff; margin-top:3px; display:inline-block; }
+
+  .coll-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; width:100%; margin-bottom:12px; }
+  .coll-slot { background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:5px 2px; text-align:center; aspect-ratio:1; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size:22px; position:relative; cursor:default; transition:border-color 0.15s,box-shadow 0.15s; }
+  .coll-slot.owned { border-color:rgba(255,215,0,0.35); background:rgba(255,215,0,0.04); cursor:pointer; }
+  .coll-slot.selected { border-color:#ffd700; box-shadow:0 0 10px rgba(255,215,0,0.45); }
+  .coll-slot .cs-name { font-size:6.5px; color:rgba(255,255,255,0.5); margin-top:2px; line-height:1.2; }
+  .coll-slot .cs-rarity { font-size:7px; position:absolute; top:2px; right:3px; font-weight:900; }
+  .rarity-N  { color:#999; }
+  .rarity-R  { color:#44aaff; }
+  .rarity-SR { color:#cc44ff; }
+  .rarity-SSR{ color:#ffaa00; text-shadow:0 0 6px rgba(255,180,0,0.9); }
+
+  /* 10連カード */
+  .ten-card {
+    background: linear-gradient(145deg, #1a1a3a, #0d0d22);
+    border: 2px solid rgba(255,255,255,0.15);
+    border-radius: 10px;
+    aspect-ratio: 0.65;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: pointer; position: relative; overflow: hidden;
+    transition: transform 0.08s;
+  }
+  .ten-card.flipped { cursor: default; }
+  .ten-card-front {
+    position: absolute; inset: 0; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px; background: linear-gradient(145deg,#1a0a3a,#0a0a2a);
+    backface-visibility: hidden;
+  }
+  .ten-card-front::after {
+    content: '?'; font-family:'Zen Dots',sans-serif;
+    font-size: 22px; color: rgba(255,255,255,0.25);
+  }
+  .ten-card .tc-rarity {
+    font-size: 8px; font-weight: 900; position: absolute; top: 3px; right: 4px;
+    letter-spacing: 0.5px;
+  }
+  .ten-card canvas { image-rendering: pixelated; display: block; }
+  @keyframes cardFlip {
+    0%   { transform: rotateY(90deg) scale(0.8); opacity:0; }
+    60%  { transform: rotateY(-8deg) scale(1.05); opacity:1; }
+    100% { transform: rotateY(0deg) scale(1); opacity:1; }
+  }
+  @keyframes ssrFlash {
+    0%,100% { box-shadow: 0 0 15px rgba(255,180,0,0.6); border-color: #ffaa00; }
+    50%     { box-shadow: 0 0 35px rgba(255,220,0,1);   border-color: #ffee44; }
+  }
+  @keyframes srGlow {
+    0%,100% { box-shadow: 0 0 10px rgba(200,68,255,0.5); border-color: #cc44ff; }
+    50%     { box-shadow: 0 0 22px rgba(200,68,255,0.9); border-color: #ee88ff; }
+  }
+  #resultBg { position:absolute; inset:0; border-radius:24px; pointer-events:none; }
+  .result-content { position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; }
+  #resultRarity { font-family:'Zen Dots',sans-serif; font-size:30px; margin-bottom:8px; animation:rPulse 1s ease-in-out infinite; }
+  @keyframes rPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.07)} }
+  #resultEmoji { font-size:96px; margin:8px 0; animation:rBounce 0.55s cubic-bezier(.36,1.56,.64,1) both; }
+  @keyframes rBounce { 0%{transform:scale(0) rotate(-15deg)} 100%{transform:scale(1) rotate(0)} }
+  #resultName { font-size:20px; font-weight:900; color:#fff; margin-bottom:4px; }
+  #resultDesc { font-size:12px; color:rgba(255,255,255,0.5); margin-bottom:8px; text-align:center; max-width:260px; }
+  #resultNew { font-size:11px; font-weight:900; letter-spacing:2px; background:rgba(255,215,0,0.18); border:1px solid rgba(255,215,0,0.45); border-radius:20px; padding:4px 14px; color:#ffd700; margin-bottom:22px; }
+  #resultNew.dupe { background:rgba(120,120,120,0.15); border-color:rgba(120,120,120,0.3); color:#888; }
+</style>
+</head>
+<body>
+<div id="gameWrapper">
+  <canvas id="gameCanvas" width="390" height="700"></canvas>
+
+  <div id="ui">
+    <div><div id="scoreLabel">SCORE</div><div id="score">0</div></div>
+    <div style="display:flex;align-items:center;gap:8px;">
+      <button id="muteBtn" onclick="toggleSound()" style="background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.2);border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;pointer-events:all;display:flex;align-items:center;justify-content:center;">🔊</button>
+      <div id="lives">❤️❤️❤️</div>
+    </div>
+  </div>
+  <div id="coinDisplay">🪙 300</div>
+  <div id="comboDisplay"></div>
+
+  <!-- タイトル -->
+  <div id="screenTitle" class="screen active">
+    <h1>トランポリン<br>勇者</h1>
+    <div class="hero-bounce" style="margin:14px 0;"><canvas id="titleCharCanvas" width="96" height="96" style="image-rendering:pixelated;display:block;margin:0 auto;"></canvas></div>
+    <div class="subtitle">
+      トランポリンで高く跳んで<br>
+      コインを集めて宇宙を目指せ！<br><br>
+      <strong style="color:#00d4ff;">タップで方向転換</strong>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startGame()">▶ スタート</button>
+      <button class="btn btn-gacha" onclick="openGacha('title')">🎰 ガチャ</button>
+    </div>
+    <div class="hint" id="titleHint">🪙 所持コイン: 300 ／ 使用中: 🦸 村人A</div>
+  </div>
+
+  <!-- ゲームオーバー -->
+  <div id="screenGameover" class="screen">
+    <h2>💀 ゲームオーバー</h2>
+    <div style="color:rgba(255,255,255,0.5);font-size:13px;margin-bottom:4px;">スコア</div>
+    <div id="finalScore">0</div>
+    <div id="highScoreDisplay">ハイスコア: 0</div>
+    <div id="earnedCoins">🪙 +0 コイン獲得！</div>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="startGame()">🔄 もう一度</button>
+      <button class="btn btn-gacha" onclick="openGacha('gameover')">🎰 ガチャ</button>
+    </div>
+  </div>
+
+  <!-- ガチャ画面 -->
+  <div id="screenGacha" class="screen">
+    <h2>🎰 ガチャ</h2>
+    <div class="gacha-coins" id="gachaCoins">🪙 300</div>
+    <div class="gacha-options">
+      <div class="gacha-card" onclick="doGacha(1)">
+        <div class="gc-title">✨ 1回引く</div>
+        <div class="gc-cost">🪙 100</div>
+        <div class="gc-sub">1キャラ確定</div>
+        <div class="gc-rates">SSR 3% ／ SR 12%<br>R 35% ／ N 50%</div>
+      </div>
+      <div class="gacha-card" onclick="doGacha(10)">
+        <div class="gc-title">🌟 10回引く</div>
+        <div class="gc-cost">🪙 900</div>
+        <div class="gc-sub">SR以上1体確定</div>
+        <div class="gc-rates">SSR 3% ／ SR 12%<br>R 35% ／ N 50%</div>
+      </div>
+    </div>
+
+    <div class="section-label">— 💎 コイン購入（デモ） —</div>
+    <div class="shop-items">
+      <div class="shop-item" onclick="buyCoins(100)">
+        <div class="si-coins">🪙 100</div><div class="si-price">¥120</div>
+      </div>
+      <div class="shop-item" onclick="buyCoins(600)">
+        <div class="si-coins">🪙 600</div><div class="si-price">¥600</div>
+        <div class="si-badge">お得</div>
+      </div>
+      <div class="shop-item" onclick="buyCoins(2000)">
+        <div class="si-coins">🪙 2000</div><div class="si-price">¥1,800</div>
+        <div class="si-badge">激お得</div>
+      </div>
+      <div class="shop-item" onclick="buyCoins(5000)">
+        <div class="si-coins">🪙 5000</div><div class="si-price">¥3,600</div>
+        <div class="si-badge">最強</div>
+      </div>
+    </div>
+
+    <div class="section-label">— キャラクターコレクション —</div>
+    <div class="coll-grid" id="collGrid"></div>
+    <button class="btn btn-back" onclick="closeGacha()">← 戻る</button>
+  </div>
+
+  <!-- 10連演出画面 -->
+  <div id="screenTenPull" class="screen">
+    <div id="tenPullBg" style="position:absolute;inset:0;border-radius:24px;pointer-events:none;"></div>
+    <div style="position:relative;z-index:2;width:100%;display:flex;flex-direction:column;align-items:center;">
+      <div style="font-family:'Zen Dots',sans-serif;font-size:18px;color:#ffdd00;text-shadow:0 0 15px rgba(255,220,0,0.7);margin-bottom:14px;letter-spacing:2px;">🌟 10連ガチャ 🌟</div>
+      <div id="tenPullGrid" style="display:grid;grid-template-columns:repeat(5,1fr);gap:7px;width:100%;padding:0 8px;margin-bottom:16px;"></div>
+      <div id="tenPullStatus" style="font-size:13px;color:rgba(255,255,255,0.6);margin-bottom:14px;min-height:20px;"></div>
+      <button class="btn btn-primary" id="tenPullNextBtn" onclick="tenPullNext()" style="display:none;">次へ ▶</button>
+      <button class="btn btn-gacha" id="tenPullDoneBtn" onclick="tenPullDone()" style="display:none;">結果を見る ✨</button>
+    </div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="screenResult" class="screen">
+    <div id="resultBg"></div>
+    <div class="result-content">
+      <div id="resultRarity"></div>
+      <canvas id="resultPixelCanvas" style="image-rendering:pixelated;display:block;margin:8px auto;"></canvas>
+      <div id="resultName"></div>
+      <div id="resultDesc"></div>
+      <div id="resultNew"></div>
+      <div class="btn-row">
+        <button class="btn btn-gacha" onclick="doGacha(1)">🎰 もう1回</button>
+        <button class="btn btn-back" onclick="backToGacha()">← 戻る</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ========== キャラクターデータ ==========
+const CHARS = [
+  {id:'n1', e:'🧑', name:'村人A',       r:'N',   c:'#999',    desc:'ごく普通の村人。'},
+  {id:'n2', e:'👩', name:'村人B',       r:'N',   c:'#999',    desc:'よく見かける顔。'},
+  {id:'n3', e:'🧓', name:'おじいさん', r:'N',   c:'#999',    desc:'腰が痛いと言いつつ跳ねる。'},
+  {id:'n4', e:'👦', name:'少年',        r:'N',   c:'#999',    desc:'夢を持つ少年。'},
+  {id:'n5', e:'🧝', name:'見習い魔法使い',r:'N', c:'#999',    desc:'魔法はまだ下手。'},
+  {id:'r1', e:'⚔️', name:'剣士',        r:'R',   c:'#44aaff', desc:'剣技一流！コイン+10%。'},
+  {id:'r2', e:'🏹', name:'アーチャー',  r:'R',   c:'#44aaff', desc:'遠距離が得意。'},
+  {id:'r3', e:'🧙', name:'魔法使い',    r:'R',   c:'#44aaff', desc:'炎と水を操る。'},
+  {id:'r4', e:'🥷', name:'忍者',        r:'R',   c:'#44aaff', desc:'素早さが自慢。'},
+  {id:'r5', e:'🧜', name:'人魚',        r:'R',   c:'#44aaff', desc:'空が大好き。'},
+  {id:'sr1',e:'🧚', name:'妖精姫',      r:'SR',  c:'#cc44ff', desc:'神秘の力でスコア+20%。'},
+  {id:'sr2',e:'🐉', name:'ドラゴン使い',r:'SR',  c:'#cc44ff', desc:'炎の息でジャンプを加速！'},
+  {id:'sr3',e:'🦊', name:'狐仙',        r:'SR',  c:'#cc44ff', desc:'九尾の力を秘める。'},
+  {id:'sr4',e:'🤖', name:'マシンナイト',r:'SR',  c:'#cc44ff', desc:'全身サイボーグ。'},
+  {id:'ssr1',e:'👑',name:'伝説の勇者',  r:'SSR', c:'#ffaa00', desc:'全ステータス最高！コイン+30%。'},
+  {id:'ssr2',e:'🌙',name:'月の女神',    r:'SSR', c:'#ffaa00', desc:'宇宙を支配する神。'},
+  {id:'ssr3',e:'⚡', name:'雷神',        r:'SSR', c:'#ffaa00', desc:'稲妻の速さで世界を駆ける。'},
+];
+const RWEIGHTS = {N:50, R:35, SR:12, SSR:3};
+
+// ========== 状態 ==========
+let playerCoins = 300;
+let owned = new Set(['n1']);
+let selectedId = 'n1';
+let gachaCaller = 'title';
+
+function getChar(id){ return CHARS.find(c=>c.id===id)||CHARS[0]; }
+function curChar(){ return getChar(selectedId); }
+function coinMult(){
+  const r=curChar().r;
+  if(r==='SSR') return 1.3;
+  if(r==='SR')  return 1.2;
+  if(selectedId==='r1') return 1.1;
+  return 1.0;
+}
+
+// ========== ガチャ ==========
+function openGacha(caller){
+  initAudio();
+  gachaCaller=caller;
+  refreshGacha();
+  showScreen('screenGacha');
+}
+function closeGacha(){ showScreen(gachaCaller==='gameover'?'screenGameover':'screenTitle'); refreshTitle(); }
+function backToGacha(){ refreshGacha(); showScreen('screenGacha'); }
+
+function refreshGacha(){
+  document.getElementById('gachaCoins').textContent=`🪙 ${playerCoins}`;
+  renderColl();
+}
+function refreshTitle(){
+  const ch=curChar();
+  updateTitlePixelArt();
+  document.getElementById('titleHint').textContent=`🪙 所持コイン: ${playerCoins} ／ 使用中: ${ch.name}`;
+}
+
+function renderColl(){
+  const g=document.getElementById('collGrid');
+  g.innerHTML='';
+  CHARS.forEach(ch=>{
+    const has=owned.has(ch.id);
+    const sel=selectedId===ch.id;
+    const d=document.createElement('div');
+    d.className='coll-slot'+(has?' owned':'')+(sel?' selected':'');
+    d.innerHTML=`<span class="cs-rarity rarity-${ch.r}">${ch.r}</span><span style="font-size:${has?'24':'18'}px;opacity:${has?1:0.18}">${ch.e}</span><span class="cs-name">${has?ch.name:'？？？'}</span>`;
+    if(has) d.onclick=()=>{ selectedId=ch.id; renderColl(); };
+    g.appendChild(d);
+  });
+}
+
+function pullOne(forceSRPlus=false){
+  let pool;
+  if(forceSRPlus){
+    pool=CHARS.filter(c=>c.r==='SR'||c.r==='SSR');
+  } else {
+    const tot=Object.values(RWEIGHTS).reduce((a,b)=>a+b,0);
+    let rand=Math.random()*tot;
+    let rarity='N';
+    for(const [r,w] of Object.entries(RWEIGHTS)){ rand-=w; if(rand<=0){rarity=r;break;} }
+    pool=CHARS.filter(c=>c.r===rarity);
+  }
+  return pool[Math.floor(Math.random()*pool.length)];
+}
+
+function doGacha(count){
+  const cost=count===1?100:900;
+  if(playerCoins<cost){
+    const el=document.getElementById('gachaCoins');
+    el.style.color='#ff5555'; el.textContent='🪙 コインが足りない！';
+    setTimeout(()=>{ el.style.color='#ffd700'; el.textContent=`🪙 ${playerCoins}`; },1300);
+    return;
+  }
+  playerCoins-=cost;
+
+  let result;
+  if(count===1){
+    result=pullOne();
+    owned.add(result.id);
+    // より強いキャラなら自動選択
+    const order={N:0,R:1,SR:2,SSR:3};
+    if(order[result.r]>order[curChar().r]) selectedId=result.id;
+    showResultScreen(result, false);
+    refreshGacha();
+  } else {
+    // 10連: 演出画面へ
+    const results=[];
+    let hasSR=false;
+    for(let i=0;i<10;i++){ const c=pullOne(); if(c.r==='SR'||c.r==='SSR')hasSR=true; results.push(c); }
+    if(!hasSR) results[9]=pullOne(true);
+    results.forEach(c=>owned.add(c.id));
+    // 自動選択
+    const order={N:0,R:1,SR:2,SSR:3};
+    const best=results.reduce((a,b)=>order[a.r]>=order[b.r]?a:b);
+    if(order[best.r]>order[curChar().r]) selectedId=best.id;
+    refreshGacha();
+    startTenPullScene(results, best);
+  }
+}
+
+function showResultScreen(ch, multi){
+  const rarGlow={N:'rgba(150,150,150,0.08)',R:'rgba(68,170,255,0.15)',SR:'rgba(200,68,255,0.2)',SSR:'rgba(255,180,0,0.3)'};
+  document.getElementById('resultRarity').textContent=`★ ${ch.r} ★`;
+  document.getElementById('resultRarity').style.color=ch.c;
+  showResultPixelArt(ch);
+  document.getElementById('resultName').textContent=ch.name;
+  document.getElementById('resultDesc').textContent=ch.desc;
+  seGachaResult(ch.r);
+  const nw=document.getElementById('resultNew');
+  if(ch.r==='SSR'){ nw.textContent='✨ SSR GET！✨'; nw.className=''; }
+  else if(multi){  nw.textContent=`10連ベスト！`; nw.className=''; }
+  else {           nw.textContent='NEW GET！'; nw.className=''; }
+  const bg=document.getElementById('resultBg');
+  bg.style.background=`radial-gradient(circle at center, ${rarGlow[ch.r]} 0%, transparent 65%)`;
+  if(ch.r==='SSR') bg.style.animation='ssrGlow 1.5s ease-in-out infinite alternate';
+  else bg.style.animation='none';
+  showScreen('screenResult');
+}
+
+// ========== 10連演出 ==========
+let tenPullResults = [];
+let tenPullIndex = 0;
+let tenPullBest = null;
+let tenPullAutoTimer = null;
+
+function startTenPullScene(results, best) {
+  tenPullResults = results;
+  tenPullBest = best;
+  tenPullIndex = 0;
+
+  // 背景セット
+  const hasSsr = results.some(c=>c.r==='SSR');
+  const hasSr  = results.some(c=>c.r==='SR');
+  const bg = document.getElementById('tenPullBg');
+  if(hasSsr)      bg.style.background='radial-gradient(circle at 50% 40%, rgba(255,180,0,0.25) 0%, rgba(80,0,150,0.15) 50%, transparent 80%)';
+  else if(hasSr)  bg.style.background='radial-gradient(circle at 50% 40%, rgba(180,50,255,0.2) 0%, transparent 70%)';
+  else            bg.style.background='radial-gradient(circle at 50% 40%, rgba(30,60,150,0.2) 0%, transparent 70%)';
+
+  // グリッドを未公開カードで埋める
+  const grid = document.getElementById('tenPullGrid');
+  grid.innerHTML = '';
+  results.forEach((ch, i) => {
+    const card = document.createElement('div');
+    card.className = 'ten-card';
+    card.id = `tc_${i}`;
+    card.onclick = () => flipCard(i);
+    const front = document.createElement('div');
+    front.className = 'ten-card-front';
+    card.appendChild(front);
+    grid.appendChild(card);
+  });
+
+  document.getElementById('tenPullStatus').textContent = 'カードをタップして開封！';
+  document.getElementById('tenPullNextBtn').style.display = 'none';
+  document.getElementById('tenPullDoneBtn').style.display = 'none';
+  showScreen('screenTenPull');
+
+  // 最初の1枚を自動で少し遅れてめくる
+  tenPullAutoTimer = setTimeout(() => flipCard(0), 600);
+}
+
+function flipCard(idx) {
+  const card = document.getElementById(`tc_${idx}`);
+  if (!card || card.classList.contains('flipped')) return;
+  clearTimeout(tenPullAutoTimer);
+
+  const ch = tenPullResults[idx];
+  card.classList.add('flipped');
+
+  // カードの中身を作る
+  card.innerHTML = '';
+
+  // レアリティ別ボーダー・グロー
+  const rarColor = {N:'#888',R:'#44aaff',SR:'#cc44ff',SSR:'#ffaa00'};
+  card.style.borderColor = rarColor[ch.r];
+  if(ch.r==='SSR') card.style.animation='ssrFlash 1s ease-in-out infinite';
+  else if(ch.r==='SR') card.style.animation='srGlow 1.5s ease-in-out infinite';
+
+  // ドット絵をcanvasで描画
+  const mc = document.createElement('canvas');
+  mc.width = 48; mc.height = 48;
+  drawPixelCharSmall(ch, mc, 2);
+  card.appendChild(mc);
+
+  // レアリティラベル
+  const rl = document.createElement('div');
+  rl.className = `tc-rarity rarity-${ch.r}`;
+  rl.textContent = ch.r;
+  card.appendChild(rl);
+
+  // 名前
+  const nl = document.createElement('div');
+  nl.style.cssText = 'font-size:7px;color:rgba(255,255,255,0.7);text-align:center;margin-top:2px;';
+  nl.textContent = ch.name;
+  card.appendChild(nl);
+
+  // フリップアニメ
+  card.style.animation = (ch.r==='SSR'?'ssrFlash 1s ease-in-out infinite, ':'') + 'cardFlip 0.35s cubic-bezier(.36,1.4,.64,1) both';
+
+  // SE
+  if(ch.r==='SSR') seGachaResult('SSR');
+  else if(ch.r==='SR') seGachaResult('SR');
+  else if(ch.r==='R') seGachaResult('R');
+  else { if(soundEnabled&&audioCtx) playTone(330,'sine',audioCtx.currentTime,0.1,0.08,null,280); }
+
+  tenPullIndex = idx + 1;
+
+  // 全部めくり終わったか
+  if(tenPullIndex >= tenPullResults.length) {
+    document.getElementById('tenPullStatus').textContent = '全カード公開！';
+    document.getElementById('tenPullNextBtn').style.display = 'none';
+    document.getElementById('tenPullDoneBtn').style.display = 'block';
+  } else {
+    // 次のカードを自動でめくる（少し間を開ける）
+    const delay = ch.r==='SSR'?1200 : ch.r==='SR'?800 : 350;
+    tenPullAutoTimer = setTimeout(() => flipCard(tenPullIndex), delay);
+    document.getElementById('tenPullStatus').textContent = `${tenPullIndex} / 10 公開中...`;
+  }
+}
+
+function tenPullNext() { flipCard(tenPullIndex); }
+
+function tenPullDone() {
+  clearTimeout(tenPullAutoTimer);
+  showResultScreen(tenPullBest, true);
+}
+
+function buyCoins(amount){
+  playerCoins+=amount;
+  const el=document.getElementById('gachaCoins');
+  el.style.color='#88ffaa'; el.textContent=`🪙 ${playerCoins}  (+${amount}購入！)`;
+  setTimeout(()=>{ el.style.color='#ffd700'; el.textContent=`🪙 ${playerCoins}`; },1800);
+}
+
+// ========== 画面切り替え ==========
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  if(id) document.getElementById(id).classList.add('active');
+}
+
+// ========== サウンドエンジン ==========
+let audioCtx = null;
+let bgmPlaying = false;
+let soundEnabled = true;
+let bgmStep = 0;
+let bgmNextTime = 0;
+let bgmScheduler = null;
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+}
+
+function playTone(freq, type, startT, dur, vol, dest, freqEnd) {
+  const osc = audioCtx.createOscillator();
+  const g = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, startT);
+  if (freqEnd !== undefined) osc.frequency.exponentialRampToValueAtTime(freqEnd, startT + dur);
+  g.gain.setValueAtTime(vol, startT);
+  g.gain.exponentialRampToValueAtTime(0.001, startT + dur);
+  osc.connect(g); g.connect(dest || audioCtx.destination);
+  osc.start(startT); osc.stop(startT + dur);
+}
+
+function seJump() {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  playTone(180, 'sine', t, 0.12, 0.18, null, 420);
+  playTone(360, 'square', t, 0.08, 0.04, null, 600);
+}
+function seSpring() {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  playTone(120, 'sine', t, 0.06, 0.15, null, 600);
+  playTone(240, 'sine', t+0.04, 0.15, 0.12, null, 1200);
+  playTone(480, 'triangle', t+0.08, 0.12, 0.08, null, 1800);
+}
+function seCoin() {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  playTone(880, 'sine', t, 0.07, 0.12, null, 1320);
+  playTone(1320,'sine', t+0.07, 0.07, 0.10, null, 1760);
+}
+function seCombo(n) {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  const freqs = [523,659,784,1047,1319];
+  const f = freqs[Math.min(n-3, freqs.length-1)];
+  playTone(f, 'sine', t, 0.10, 0.18, null, f*1.5);
+  playTone(f*1.5, 'triangle', t+0.08, 0.12, 0.08, null, f*2);
+}
+function seDamage() {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  playTone(300, 'sawtooth', t, 0.08, 0.2, null, 80);
+  playTone(200, 'square', t+0.05, 0.12, 0.1, null, 60);
+  const buf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate*0.1), audioCtx.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i=0;i<data.length;i++) data[i]=(Math.random()*2-1)*(1-i/data.length);
+  const src = audioCtx.createBufferSource();
+  const g = audioCtx.createGain(); g.gain.value=0.15;
+  src.buffer=buf; src.connect(g); g.connect(audioCtx.destination);
+  src.start(t); src.stop(t+0.1);
+}
+function seGameOver() {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  [[392,0],[330,0.18],[262,0.36],[196,0.56]].forEach(([f,dt])=>{
+    playTone(f, 'sine', t+dt, 0.25, 0.18, null, f*0.7);
+    playTone(f*0.5, 'triangle', t+dt, 0.3, 0.05);
+  });
+}
+function seGachaResult(rarity) {
+  if (!soundEnabled || !audioCtx) return;
+  const t = audioCtx.currentTime;
+  if (rarity==='SSR') {
+    [[523,0],[659,0.1],[784,0.2],[1047,0.32],[1319,0.45],[1047,0.6],[1319,0.75]].forEach(([f,dt])=>{
+      playTone(f,'sine',t+dt,0.18,0.22,null,f*1.02);
+      playTone(f*0.5,'triangle',t+dt,0.14,0.05);
+    });
+  } else if (rarity==='SR') {
+    [[523,0],[659,0.12],[784,0.26],[1047,0.42]].forEach(([f,dt])=>playTone(f,'sine',t+dt,0.16,0.18,null,f*1.02));
+  } else if (rarity==='R') {
+    [[440,0],[554,0.14],[659,0.28]].forEach(([f,dt])=>playTone(f,'triangle',t+dt,0.14,0.14));
+  } else {
+    playTone(440,'sine',t,0.12,0.12,null,330);
+  }
+}
+
+const BGM = {
+  ground:{ bpm:120, notes:[523,659,784,659,523,523,392,523,659,784,880,784,659,523,659,523], bass:[131,131,131,131,98,98,98,98,131,131,131,131,98,98,131,131] },
+  sky:   { bpm:130, notes:[784,880,988,880,784,659,784,659,880,988,1047,988,880,784,880,784], bass:[196,196,196,196,165,165,165,165,196,196,196,196,165,165,196,196] },
+  space: { bpm:110, notes:[1047,988,880,988,1047,1175,1047,988,880,784,880,988,1047,1175,1319,1175], bass:[131,131,131,131,196,196,196,196,131,131,131,131,196,196,196,196] },
+};
+
+function getCurrentMelody() {
+  if (altitude < 0.35) return BGM.ground;
+  if (altitude < 0.65) return BGM.sky;
+  return BGM.space;
+}
+
+function scheduleBGM() {
+  if (!bgmPlaying || !soundEnabled) return;
+  while (bgmNextTime < audioCtx.currentTime + 0.2) {
+    const mel = getCurrentMelody();
+    const stepDur = 60/mel.bpm/2;
+    const idx = bgmStep % mel.notes.length;
+
+    // メロディ
+    const mOsc=audioCtx.createOscillator(), mG=audioCtx.createGain(), mF=audioCtx.createBiquadFilter();
+    mF.type='lowpass'; mF.frequency.value=2200;
+    mOsc.type='square'; mOsc.frequency.value=mel.notes[idx];
+    mG.gain.setValueAtTime(0.001,bgmNextTime);
+    mG.gain.linearRampToValueAtTime(0.055,bgmNextTime+0.01);
+    mG.gain.exponentialRampToValueAtTime(0.001,bgmNextTime+stepDur*0.8);
+    mOsc.connect(mF); mF.connect(mG); mG.connect(audioCtx.destination);
+    mOsc.start(bgmNextTime); mOsc.stop(bgmNextTime+stepDur);
+
+    // ベース
+    if (bgmStep%2===0) {
+      const bO=audioCtx.createOscillator(), bG=audioCtx.createGain();
+      bO.type='sine'; bO.frequency.value=mel.bass[idx];
+      bG.gain.setValueAtTime(0.001,bgmNextTime);
+      bG.gain.linearRampToValueAtTime(0.09,bgmNextTime+0.02);
+      bG.gain.exponentialRampToValueAtTime(0.001,bgmNextTime+stepDur*1.5);
+      bO.connect(bG); bG.connect(audioCtx.destination);
+      bO.start(bgmNextTime); bO.stop(bgmNextTime+stepDur*1.6);
+    }
+
+    // キック
+    if (bgmStep%4===0) {
+      const kO=audioCtx.createOscillator(), kG=audioCtx.createGain();
+      kO.type='sine'; kO.frequency.setValueAtTime(150,bgmNextTime); kO.frequency.exponentialRampToValueAtTime(40,bgmNextTime+0.1);
+      kG.gain.setValueAtTime(0.5,bgmNextTime); kG.gain.exponentialRampToValueAtTime(0.001,bgmNextTime+0.15);
+      kO.connect(kG); kG.connect(audioCtx.destination); kO.start(bgmNextTime); kO.stop(bgmNextTime+0.2);
+    }
+    // スネア
+    if (bgmStep%4===2) {
+      const sb=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*0.08),audioCtx.sampleRate);
+      const sd=sb.getChannelData(0); for(let i=0;i<sd.length;i++) sd[i]=(Math.random()*2-1)*(1-i/sd.length);
+      const ss=audioCtx.createBufferSource(), sg=audioCtx.createGain();
+      ss.buffer=sb; sg.gain.value=0.1; ss.connect(sg); sg.connect(audioCtx.destination); ss.start(bgmNextTime);
+    }
+    // ハット
+    {
+      const hb=audioCtx.createBuffer(1,Math.floor(audioCtx.sampleRate*0.025),audioCtx.sampleRate);
+      const hd=hb.getChannelData(0); for(let i=0;i<hd.length;i++) hd[i]=(Math.random()*2-1)*(1-i/hd.length);
+      const hs=audioCtx.createBufferSource(), hf=audioCtx.createBiquadFilter(), hg=audioCtx.createGain();
+      hf.type='highpass'; hf.frequency.value=5000; hg.gain.value=0.035;
+      hs.buffer=hb; hs.connect(hf); hf.connect(hg); hg.connect(audioCtx.destination); hs.start(bgmNextTime);
+    }
+
+    bgmNextTime+=stepDur; bgmStep++;
+  }
+  bgmScheduler=setTimeout(scheduleBGM,80);
+}
+
+function startBGM() {
+  if (!audioCtx||!soundEnabled) return;
+  bgmPlaying=true; bgmStep=0; bgmNextTime=audioCtx.currentTime+0.05;
+  scheduleBGM();
+}
+function stopBGM() {
+  bgmPlaying=false;
+  if (bgmScheduler){clearTimeout(bgmScheduler);bgmScheduler=null;}
+}
+function toggleSound() {
+  soundEnabled=!soundEnabled;
+  document.getElementById('muteBtn').textContent=soundEnabled?'🔊':'🔇';
+  if (!soundEnabled) stopBGM();
+  else if (gameRunning) startBGM();
+}
+
+// ========== ドット絵システム ==========
+// px(x,y,color) でピクセルを積み上げてキャラを定義
+// 16x16グリッドで描く。drawChar(ctx, charId, cx, cy, size, alpha)で描画
+
+const PIXEL_CHARS = {};
+
+// ピクセルマップ定義: 各行は16文字（0=透明, その他=色インデックス）
+// 色パレットは各キャラ個別に定義
+
+function defChar(id, palette, rows) {
+  PIXEL_CHARS[id] = { palette, rows };
+}
+
+// ===== N レア =====
+// 村人A（茶髪・白シャツ・茶ズボン）
+defChar('n1',
+  ['','#c8a060','#8b5c2a','#f4c97a','#ffffff','#5c3a1e','#888888','#555555','#e8e8e8','#333333'],
+  [
+    '0000033330000000',
+    '0000322230000000',
+    '0000333330000000',
+    '0000313130000000',
+    '0004444440000000',
+    '0044444440000000',
+    '0444484440000000',
+    '0044444440000000',
+    '0004444440000000',
+    '0000144140000000',
+    '0001114110000000',
+    '0001114110000000',
+    '0000114100000000',
+    '0005115100000000',
+    '0005005500000000',
+    '0000000000000000',
+  ]
+);
+// 村人B（黒髪・赤服・スカート）
+defChar('n2',
+  ['','#2a1a0a','#f4c97a','#cc2233','#aa1122','#333333','#f0f0f0','#c8a060','#555555','#ffaaaa'],
+  [
+    '0000111110000000',
+    '0001122110000000',
+    '0001111110000000',
+    '0001212110000000',
+    '0003333330000000',
+    '0033333330000000',
+    '0333393330000000',
+    '0033333330000000',
+    '0333333330000000',
+    '0000232200000000',
+    '0002222200000000',
+    '0002222200000000',
+    '0002222200000000',
+    '0005225500000000',
+    '0005005500000000',
+    '0000000000000000',
+  ]
+);
+// おじいさん（白髪・灰服・杖）
+defChar('n3',
+  ['','#eeeeee','#f4c97a','#888888','#555555','#c8a060','#aaaaaa','#ffffff','#7a5c2a','#333333'],
+  [
+    '0001111110000000',
+    '0017777110000000',
+    '0011111110000000',
+    '0011211110000000',
+    '0003333330000000',
+    '0033363330000000',
+    '0033363330000000',
+    '0033363330000000',
+    '0003333330000000',
+    '0000343400000000',
+    '0003343400000000',
+    '0003343490000000',
+    '0000343490000000',
+    '0004443490000000',
+    '0004004400000000',
+    '0000000000000000',
+  ]
+);
+// 少年（青髪・黄シャツ・青ズボン）
+defChar('n4',
+  ['','#2255cc','#f4c97a','#ffdd00','#ffaa00','#1133aa','#ffffff','#ff8800','#333333','#88aaff'],
+  [
+    '0000011110000000',
+    '0001111110000000',
+    '0001191110000000',
+    '0001111110000000',
+    '0003333330000000',
+    '0033333330000000',
+    '0333736330000000',
+    '0033333330000000',
+    '0003333330000000',
+    '0000515500000000',
+    '0005515500000000',
+    '0005515500000000',
+    '0005515500000000',
+    '0009515900000000',
+    '0009009900000000',
+    '0000000000000000',
+  ]
+);
+// 見習い魔法使い（紫ローブ・星）
+defChar('n5',
+  ['','#6622aa','#f4c97a','#4400aa','#ffdd00','#220055','#cc88ff','#ffffff','#aa66ff','#333333'],
+  [
+    '0000044440000000',
+    '0004444440000000',
+    '0004414440000000',
+    '0004444440000000',
+    '0003333330000000',
+    '0033383330000000',
+    '0033383330000000',
+    '0333338330000000',
+    '0003333330000000',
+    '0000313300000000',
+    '0003131300000000',
+    '0003131300000000',
+    '0000313300000000',
+    '0005315500000000',
+    '0005005500000000',
+    '0000400000000000',
+  ]
+);
+
+// ===== R レア =====
+// 剣士（銀鎧・青マント・剣）
+defChar('r1',
+  ['','#aaaacc','#f4c97a','#2244cc','#888899','#ddddee','#ffcc00','#ffffff','#334499','#555566'],
+  [
+    '0000055500000000',
+    '0005511550000000',
+    '0005555550000000',
+    '0005171550000000',
+    '0001111110000000',
+    '0011111110000000',
+    '0111181110000060',
+    '0011111110000060',
+    '0001111110000060',
+    '0000141400000600',
+    '0001141410000000',
+    '0001141410000000',
+    '0000141400000000',
+    '0009949900000000',
+    '0009009900000000',
+    '0000000060000000',
+  ]
+);
+// アーチャー（緑フード・弓）
+defChar('r2',
+  ['','#226622','#f4c97a','#44aa44','#7a5c2a','#115511','#ffcc00','#ffffff','#88cc88','#333333'],
+  [
+    '0000033330000000',
+    '0003388330000000',
+    '0003333330000000',
+    '0003232330000000',
+    '0001111110000000',
+    '0011111110000000',
+    '6011181110000000',
+    '6011111110000000',
+    '6001111110000000',
+    '6000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '0000141400000000',
+    '0009949900000000',
+    '0009009900000000',
+    '0000660000000000',
+  ]
+);
+// 魔法使い（赤ローブ・杖先が光る）
+defChar('r3',
+  ['','#aa2222','#f4c97a','#cc3333','#ffcc00','#661111','#ffffff','#ffaaaa','#333333','#ff8800'],
+  [
+    '0000044440000000',
+    '0004444440000000',
+    '0004414440000000',
+    '0004444440000000',
+    '0001111110000000',
+    '0011131110000000',
+    '0011131110060000',
+    '0111131110060000',
+    '0001111110600000',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '0000141400000000',
+    '0008948800000000',
+    '0008008800000000',
+    '0006660000000000',
+  ]
+);
+// 忍者（黒装束・赤スカーフ）
+defChar('r4',
+  ['','#111111','#f4c97a','#cc2233','#333333','#222222','#ffffff','#880000','#555555','#888888'],
+  [
+    '0000011110000000',
+    '0001111110000000',
+    '0001111110000000',
+    '0001272110000000',
+    '0001111110000000',
+    '0011411110000000',
+    '0014411140500000',
+    '0011111110500000',
+    '0001111110050000',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '0000141400000000',
+    '0001841800000000',
+    '0001001800000000',
+    '0005500500000000',
+  ]
+);
+// 人魚（青緑の体・金髪）
+defChar('r5',
+  ['','#22aaaa','#f4d070','#ffcc00','#11cccc','#008888','#ffffff','#ff88aa','#005555','#aaffee'],
+  [
+    '0000033330000000',
+    '0003333330000000',
+    '0003313330000000',
+    '0003333330000000',
+    '0007777770000000',
+    '0077177770000000',
+    '0077177770000000',
+    '0777777770000000',
+    '0077777770000000',
+    '0004444440000000',
+    '0044444440000000',
+    '0004448440000000',
+    '0000448000000000',
+    '0000454000000000',
+    '0004444400000000',
+    '0000000000000000',
+  ]
+);
+
+// ===== SR レア =====
+// 妖精姫（ピンク・羽・杖）
+defChar('sr1',
+  ['','#ff88cc','#f4c97a','#ffddee','#ff44aa','#cc2288','#ffffff','#ffff44','#ff00aa','#ffaadd'],
+  [
+    '9000033300000009',
+    '0009344390000000',
+    '0003333330000000',
+    '0003717330000000',
+    '9003777390000009',
+    '9033333390000009',
+    '9333838339000009',
+    '9033333390000009',
+    '9003777390000009',
+    '0000343400000000',
+    '0003343400000000',
+    '0003343400000000',
+    '0003343400000000',
+    '0008348800000000',
+    '0008008800000000',
+    '0000700000000000',
+  ]
+);
+// ドラゴン使い（赤鎧・ドラゴンの羽）
+defChar('sr2',
+  ['','#cc2200','#f4c97a','#ff4400','#ffaa00','#880000','#ffffff','#222222','#ff6600','#ffdd00'],
+  [
+    '8000055500000008',
+    '0008511580000000',
+    '0005555550000000',
+    '0005191550000000',
+    '8001111180000008',
+    '8011311180000008',
+    '8113311388000008',
+    '8011111180000008',
+    '8001111180000008',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '0000141400000000',
+    '0009449900000000',
+    '0009009900000000',
+    '0000000000000000',
+  ]
+);
+// 狐仙（白銀・九尾）
+defChar('sr3',
+  ['','#eeeeee','#f4c97a','#ffcc44','#ffffff','#cccccc','#ff8800','#aaaaaa','#555555','#ffdd88'],
+  [
+    '1010333310100000',
+    '0103333310100000',
+    '0103313310100000',
+    '0003333300000000',
+    '0001111110000000',
+    '0011111110000000',
+    '0111181110000000',
+    '0011111110000000',
+    '0001111110000000',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '1000141401000000',
+    '1009949901000000',
+    '1009009901000000',
+    '1010000001010000',
+  ]
+);
+// マシンナイト（金属・赤目）
+defChar('sr4',
+  ['','#778899','#cc1100','#aabbcc','#334455','#556677','#ffffff','#ffcc00','#223344','#99aabb'],
+  [
+    '0000044440000000',
+    '0004422440000000',
+    '0004444440000000',
+    '0004242440000000',
+    '0003333330000000',
+    '0033393330000000',
+    '0033393330000000',
+    '0333393330000000',
+    '0033333330000000',
+    '0000343400000000',
+    '0003343400000000',
+    '0003343400000000',
+    '0000343400000000',
+    '0008348800000000',
+    '0008008800000000',
+    '0000000000000000',
+  ]
+);
+
+// ===== SSR レア =====
+// 伝説の勇者（金鎧・虹オーラ）
+defChar('ssr1',
+  ['','#ffcc00','#f4c97a','#ffee44','#ffffff','#cc8800','#aaddff','#ff8800','#ffff88','#555500'],
+  [
+    '0006055506000000',
+    '0605511506000000',
+    '0605555560000000',
+    '0605181560000000',
+    '0601111160000000',
+    '0611111160000060',
+    '6111181160000060',
+    '0611111160000060',
+    '0601111160000060',
+    '0600141406000600',
+    '0601141406000000',
+    '0601141406000000',
+    '0600141406000000',
+    '0609849906000000',
+    '0609009906000000',
+    '0006000060000600',
+  ]
+);
+// 月の女神（銀白・星のオーラ）
+defChar('ssr2',
+  ['','#ccddff','#f4ddf0','#eeeeff','#aabbff','#ffffff','#ffcc00','#8899cc','#ffeeff','#334488'],
+  [
+    '6000033300000060',
+    '0600344360000000',
+    '0063333360000000',
+    '0003818300000000',
+    '6003888360000060',
+    '6033388360000060',
+    '6338388366000060',
+    '6033388360000060',
+    '6003888360000060',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '6000141400000060',
+    '6009849900000060',
+    '6009009900000060',
+    '6060000060600060',
+  ]
+);
+// 雷神（黄紫・稲妻）
+defChar('ssr3',
+  ['','#ffee00','#f4c97a','#aa44ff','#ffaa00','#884400','#ffffff','#cc00ff','#ffff44','#7700cc'],
+  [
+    '8000055500000080',
+    '0800511580000000',
+    '0085555580000000',
+    '0005181500000000',
+    '8001111180000080',
+    '8011911180000080',
+    '8119911388000080',
+    '8011111180000080',
+    '8001111180000080',
+    '0000141400000000',
+    '0001141400000000',
+    '0001141400000000',
+    '8000141400000080',
+    '8009449900000080',
+    '8009009900000080',
+    '8080000080800080',
+  ]
+);
+
+// ===== 描画関数（オフスクリーンキャッシュ版）=====
+const charCache = {}; // id -> offscreen canvas
+
+function buildCharCache(c, size) {
+  const def = PIXEL_CHARS[c.id];
+  if (!def) return null;
+  const px = size;
+  const dim = 16 * px;
+  const oc = document.createElement('canvas');
+  oc.width = dim; oc.height = dim;
+  const oc2 = oc.getContext('2d');
+  for (let row=0; row<def.rows.length; row++) {
+    for (let col=0; col<def.rows[row].length; col++) {
+      const ci = parseInt(def.rows[row][col], 16);
+      if (ci === 0) continue;
+      const color = def.palette[ci];
+      if (!color) continue;
+      oc2.fillStyle = color;
+      oc2.fillRect(col*px, row*px, px, px);
+    }
+  }
+  return oc;
+}
+
+function getCharCanvas(c, size) {
+  const key = c.id + '_' + size;
+  if (!charCache[key]) charCache[key] = buildCharCache(c, size);
+  return charCache[key];
+}
+
+function drawPixelChar(c, cx, cy, size, alpha=1, glowColor=null) {
+  const oc = getCharCanvas(c, size);
+  if (!oc) return;
+  const dim = 16 * size;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (glowColor) { ctx.shadowColor = glowColor; ctx.shadowBlur = size * 3; }
+  ctx.drawImage(oc, cx - dim/2, cy - dim/2);
+  ctx.restore();
+}
+
+// コレクション用: 小さいキャンバスに描いてimgDataとして返す
+function drawPixelCharSmall(c, canvasEl, size) {
+  const tCtx = canvasEl.getContext('2d');
+  tCtx.clearRect(0,0,canvasEl.width,canvasEl.height);
+  const def = PIXEL_CHARS[c.id];
+  if (!def) return;
+  const px = size;
+  const offsetX = canvasEl.width/2 - 8*px;
+  const offsetY = canvasEl.height/2 - 8*px;
+  for (let row=0;row<def.rows.length;row++) {
+    for (let col=0;col<def.rows[row].length;col++) {
+      const ci=parseInt(def.rows[row][col],16);
+      if(ci===0)continue;
+      const color=def.palette[ci];
+      if(!color)continue;
+      tCtx.fillStyle=color;
+      tCtx.fillRect(offsetX+col*px,offsetY+row*px,px,px);
+    }
+  }
+}
+
+// コレクション描画：各スロットにmini canvasを使う
+function renderColl(){
+  const g=document.getElementById('collGrid');
+  g.innerHTML='';
+  CHARS.forEach(ch=>{
+    const has=owned.has(ch.id);
+    const sel=selectedId===ch.id;
+    const d=document.createElement('div');
+    d.className='coll-slot'+(has?' owned':'')+(sel?' selected':'');
+
+    // ドット絵をcanvasで描画
+    const miniCanvas=document.createElement('canvas');
+    miniCanvas.width=48; miniCanvas.height=48;
+    miniCanvas.style.cssText='display:block;image-rendering:pixelated;';
+    if(has){
+      drawPixelCharSmall(ch, miniCanvas, 2);
+    } else {
+      // 未所持はシルエット
+      const tCtx=miniCanvas.getContext('2d');
+      const def=PIXEL_CHARS[ch.id];
+      if(def){
+        for(let row=0;row<def.rows.length;row++){
+          for(let col=0;col<def.rows[row].length;col++){
+            const ci=parseInt(def.rows[row][col],16);
+            if(ci===0)continue;
+            tCtx.fillStyle='rgba(100,100,100,0.3)';
+            tCtx.fillRect(col*2+8,row*2+8,2,2);
+          }
+        }
+      }
+    }
+
+    const rarEl=document.createElement('span');
+    rarEl.className=`cs-rarity rarity-${ch.r}`;
+    rarEl.textContent=ch.r;
+
+    const nameEl=document.createElement('span');
+    nameEl.className='cs-name';
+    nameEl.textContent=has?ch.name:'？？？';
+
+    d.appendChild(rarEl);
+    d.appendChild(miniCanvas);
+    d.appendChild(nameEl);
+    if(has) d.onclick=()=>{ selectedId=ch.id; renderColl(); updateTitlePixelArt(); };
+    g.appendChild(d);
+  });
+}
+
+// 結果画面のドット絵（大きく表示）
+function showResultPixelArt(ch) {
+  const resultCanvas = document.getElementById('resultPixelCanvas');
+  if(!resultCanvas) return;
+  const sz = ch.r==='SSR'?8:7;
+  resultCanvas.width=16*sz+40; resultCanvas.height=16*sz+40;
+  resultCanvas.style.imageRendering='pixelated';
+  const rc=resultCanvas.getContext('2d');
+  rc.clearRect(0,0,resultCanvas.width,resultCanvas.height);
+  const def=PIXEL_CHARS[ch.id];
+  if(!def)return;
+  const offsetX=20, offsetY=20;
+  for(let row=0;row<def.rows.length;row++){
+    for(let col=0;col<def.rows[row].length;col++){
+      const ci=parseInt(def.rows[row][col],16);
+      if(ci===0)continue;
+      rc.fillStyle=def.palette[ci];
+      rc.fillRect(offsetX+col*sz,offsetY+row*sz,sz,sz);
+    }
+  }
+}
+
+// タイトルのキャラアイコン
+function updateTitlePixelArt() {
+  const tc=document.getElementById('titleCharCanvas');
+  if(!tc)return;
+  const ch=curChar();
+  tc.width=96; tc.height=96;
+  tc.style.imageRendering='pixelated';
+  drawPixelCharSmall(ch, tc, 4);
+}
+
+// ========== ゲームエンジン ==========
+const canvas=document.getElementById('gameCanvas');
+const ctx=canvas.getContext('2d');
+const W=canvas.width, H=canvas.height;
+
+let gameRunning=false, score=0, highScore=0, combo=0, comboTimer=0;
+let frameCount=0, scrollSpeed=0.1, difficulty=1, altitude=0;
+let clouds=[], bgStars=[], trampolines=[], coins=[], particles=[], scorePopups=[];
+
+const hero={x:W/2,y:400,vy:-10,vx:0.7,w:40,h:50,lives:3,invincible:0,squish:1,squishV:0};
+
+function initBg(){
+  clouds=[];
+  for(let i=0;i<8;i++) clouds.push({x:Math.random()*W,y:Math.random()*H,w:Math.random()*120+80,h:Math.random()*40+25,speed:Math.random()*0.4+0.2,alpha:Math.random()*0.5+0.4});
+  bgStars=[];
+  for(let i=0;i<120;i++) bgStars.push({x:Math.random()*W,y:Math.random()*H,r:Math.random()*1.8+0.2,alpha:Math.random()*0.9+0.1,tw:Math.random()*Math.PI*2});
+}
+function spawnT(y){ trampolines.push({x:Math.random()*(W-120)+60,y,w:Math.random()*60+80,bounce:0,type:Math.random()<0.2?'spring':'normal'}); }
+function spawnC(x,y){ coins.push({x,y,r:12,angle:0,collected:false}); }
+function spawnP(x,y,color,n=8){
+  for(let i=0;i<n;i++){
+    const a=(Math.PI*2/n)*i+Math.random()*0.5, sp=Math.random()*5+2;
+    particles.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,alpha:1,color,r:Math.random()*5+3});
+  }
+}
+function addPop(x,y,text,color='#ffdd00'){ scorePopups.push({x,y,text,color,alpha:1,vy:-2}); }
+
+function startGame(){
+  initAudio();
+  score=0;combo=0;comboTimer=0;frameCount=0;altitude=0;scrollSpeed=0.1;difficulty=1;
+  hero.x=W/2;hero.y=350;hero.vy=-10;hero.vx=0.7;hero.lives=3;hero.invincible=0;hero.squish=1;hero.squishV=0;
+  trampolines=[];coins=[];particles=[];scorePopups=[];
+  for(let i=0;i<8;i++){
+    spawnT(H-80-i*90);
+    if(i>0&&Math.random()<0.6) spawnC(trampolines[trampolines.length-1].x,trampolines[trampolines.length-1].y-60);
+  }
+  initBg();
+  stopBGM(); startBGM();
+  gameRunning=true;
+  document.getElementById('score').textContent='0';
+  document.getElementById('coinDisplay').textContent=`🪙 ${playerCoins}`;
+  updateLives();
+  showScreen('');
+  gameLoop();
+}
+
+function updateLives(){
+  document.getElementById('lives').textContent=['','❤️','❤️❤️','❤️❤️❤️'][Math.max(0,hero.lives)]||'';
+}
+
+function handleInput(e){
+  if(!gameRunning)return;
+  e.preventDefault();
+  hero.vx=-hero.vx;
+  const t=e.touches?e.touches[0]:e, rect=canvas.getBoundingClientRect();
+  spawnP(t.clientX-rect.left,t.clientY-rect.top,'rgba(100,220,255,0.8)',5);
+}
+canvas.addEventListener('touchstart',handleInput,{passive:false});
+canvas.addEventListener('mousedown',handleInput);
+
+function gameLoop(){ if(!gameRunning)return; update(); draw(); requestAnimationFrame(gameLoop); }
+
+function update(){
+  frameCount++;
+  difficulty=1+frameCount/7200;
+  scrollSpeed=Math.min(0.1+frameCount/4000,2.5);
+  altitude=Math.min(1,frameCount/18000);
+
+  clouds.forEach(c=>{ c.y+=scrollSpeed*c.speed*1.5; if(c.y>H+60){c.y=-60;c.x=Math.random()*W;} });
+  bgStars.forEach(s=>{ s.tw+=0.03; });
+
+  hero.vy+=0.35; hero.x+=hero.vx; hero.y+=hero.vy;
+  if(hero.x<hero.w/2){hero.x=hero.w/2;hero.vx=Math.abs(hero.vx);}
+  if(hero.x>W-hero.w/2){hero.x=W-hero.w/2;hero.vx=-Math.abs(hero.vx);}
+  hero.squishV+=(1-hero.squish)*0.3; hero.squishV*=0.7; hero.squish+=hero.squishV;
+  if(hero.invincible>0)hero.invincible--;
+  if(comboTimer>0){comboTimer--;if(comboTimer===0){combo=0;document.getElementById('comboDisplay').classList.remove('show');}}
+
+  trampolines.forEach(t=>{
+    t.y+=scrollSpeed;
+    if(t.bounce>0)t.bounce-=0.15;
+    if(hero.vy>0){
+      const hb=hero.y+hero.h*0.5*hero.squish, ht=hero.y-hero.h*0.5*hero.squish;
+      if(hb>=t.y-10&&ht<t.y&&hero.x>t.x-t.w/2-10&&hero.x<t.x+t.w/2+10){
+        hero.vy=(t.type==='spring'?-16:-12)*Math.min(difficulty,1.3);
+        t.bounce=1;hero.squish=0.5;hero.squishV=0.4;
+        if(t.type==='spring') seSpring(); else seJump();
+        combo++;comboTimer=180;
+        score+=combo>=3?combo*10:10;
+        document.getElementById('score').textContent=score;
+        if(combo>=3){
+          seCombo(combo);
+          const cd=document.getElementById('comboDisplay');
+          cd.textContent=`${combo}コンボ！`;cd.classList.add('show');
+          addPop(hero.x,hero.y-40,`×${combo}`,'#ff9500');
+          spawnP(hero.x,hero.y+20,'#ffaa00',10);
+        } else { spawnP(hero.x,hero.y+20,'#00d4ff',6); }
+        if(t.type==='spring'){addPop(hero.x,hero.y-50,'スプリング！','#ff4488');spawnP(hero.x,t.y,'#ff4488',12);}
+      }
+    }
+  });
+
+  if(hero.y>H+100){
+    hero.lives--;updateLives();
+    if(hero.lives<=0){endGame();return;}
+    seDamage();
+    hero.y=200;hero.vy=-12;hero.invincible=120;combo=0;comboTimer=0;
+  }
+
+  if(hero.y<H*0.35){
+    const sh=H*0.35-hero.y;
+    hero.y+=sh*0.08;
+    trampolines.forEach(t=>t.y+=sh*0.08);
+    coins.forEach(c=>c.y+=sh*0.08);
+    score+=Math.floor(sh*0.05);
+    document.getElementById('score').textContent=score;
+  }
+
+  trampolines=trampolines.filter(t=>t.y<H+50);
+  while(trampolines.length<8){
+    const topY=trampolines.reduce((m,t)=>Math.min(m,t.y),H);
+    spawnT(topY-(Math.random()*50+70));
+    const lt=trampolines[trampolines.length-1];
+    if(Math.random()<0.5)spawnC(lt.x+(Math.random()-0.5)*80,lt.y-50);
+  }
+
+  coins.forEach(c=>{
+    c.y+=scrollSpeed;c.angle+=0.05;
+    if(!c.collected){
+      const dx=hero.x-c.x,dy=hero.y-c.y;
+      if(Math.sqrt(dx*dx+dy*dy)<c.r+hero.w*0.5){
+        c.collected=true;
+        seCoin();
+        playerCoins++;
+        document.getElementById('coinDisplay').textContent=`🪙 ${playerCoins}`;
+        score+=50;
+        document.getElementById('score').textContent=score;
+        addPop(c.x,c.y,'+50','#ffd700');
+        spawnP(c.x,c.y,'#ffd700',8);
+      }
+    }
+  });
+  coins=coins.filter(c=>c.y<H+30&&!c.collected);
+
+  particles.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.15;p.alpha-=0.035;p.vx*=0.95;});
+  particles=particles.filter(p=>p.alpha>0);
+  scorePopups.forEach(p=>{p.y+=p.vy;p.alpha-=0.025;});
+  scorePopups=scorePopups.filter(p=>p.alpha>0);
+}
+
+function draw(){
+  const alt=altitude;
+  function lc(c1,c2,t){return[Math.round(c1[0]+(c2[0]-c1[0])*t),Math.round(c1[1]+(c2[1]-c1[1])*t),Math.round(c1[2]+(c2[2]-c1[2])*t)];}
+  function rgb(c){return`rgb(${c[0]},${c[1]},${c[2]})`;}
+  const sk=[
+    {at:0,   top:[100,180,255],bot:[60,220,140]},
+    {at:0.25,top:[40,120,220], bot:[120,200,255]},
+    {at:0.5, top:[10,20,100],  bot:[40,80,200]},
+    {at:0.75,top:[2,4,20],     bot:[10,20,80]},
+    {at:1.0, top:[0,0,8],      bot:[2,5,20]},
+  ];
+  let tc,bc;
+  for(let i=0;i<sk.length-1;i++){
+    if(alt>=sk[i].at&&alt<=sk[i+1].at){const t=(alt-sk[i].at)/(sk[i+1].at-sk[i].at);tc=lc(sk[i].top,sk[i+1].top,t);bc=lc(sk[i].bot,sk[i+1].bot,t);break;}
+  }
+  if(!tc){tc=sk[sk.length-1].top;bc=sk[sk.length-1].bot;}
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,rgb(tc));bg.addColorStop(1,rgb(bc));
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+  // 地上
+  if(alt<0.35){
+    const ga=Math.max(0,1-alt/0.25);
+    ctx.fillStyle=`rgba(50,160,80,${ga*0.6})`;ctx.fillRect(0,H*0.82,W,H*0.18);
+    ctx.fillStyle=`rgba(30,120,50,${ga*0.8})`;ctx.fillRect(0,H*0.82,W,4);
+    [30,100,200,300,360].forEach(tx=>{
+      const ty=H*0.82;
+      ctx.fillStyle=`rgba(20,100,40,${ga*0.7})`;
+      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(tx-18,ty-55);ctx.lineTo(tx+18,ty-55);ctx.closePath();ctx.fill();
+      ctx.beginPath();ctx.moveTo(tx,ty-40);ctx.lineTo(tx-22,ty-95);ctx.lineTo(tx+22,ty-95);ctx.closePath();ctx.fill();
+      ctx.fillStyle=`rgba(80,50,20,${ga*0.7})`;ctx.fillRect(tx-5,ty-10,10,20);
+    });
+    ctx.fillStyle=`rgba(70,140,100,${ga*0.4})`;
+    ctx.beginPath();ctx.moveTo(0,H*0.82);ctx.lineTo(60,H*0.55);ctx.lineTo(160,H*0.72);ctx.lineTo(250,H*0.48);ctx.lineTo(340,H*0.65);ctx.lineTo(W,H*0.52);ctx.lineTo(W,H*0.82);ctx.closePath();ctx.fill();
+  }
+  // 雲
+  if(alt<0.65){
+    const ca=alt<0.5?1:1-(alt-0.5)/0.15;
+    clouds.forEach(c=>{
+      ctx.save();ctx.globalAlpha=c.alpha*ca*0.85;
+      ctx.fillStyle=alt<0.3?'#fff':`rgb(${Math.round(180+alt*50)},${Math.round(200+alt*30)},255)`;
+      ctx.beginPath();ctx.ellipse(c.x,c.y,c.w*0.5,c.h*0.5,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(c.x-c.w*0.25,c.y+5,c.w*0.35,c.h*0.4,0,0,Math.PI*2);ctx.fill();
+      ctx.beginPath();ctx.ellipse(c.x+c.w*0.25,c.y+8,c.w*0.3,c.h*0.35,0,0,Math.PI*2);ctx.fill();
+      ctx.restore();
+    });
+  }
+  // 星
+  if(alt>0.3){
+    const sa=Math.min(1,(alt-0.3)/0.3);
+    bgStars.forEach(s=>{
+      ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(255,255,255,${s.alpha*(0.6+0.4*Math.sin(s.tw))*sa})`;ctx.fill();
+    });
+  }
+  // 宇宙
+  if(alt>0.6){
+    const spa=Math.min(1,(alt-0.6)/0.25);
+    const n1=ctx.createRadialGradient(W*0.8,H*0.2,0,W*0.8,H*0.2,150);
+    n1.addColorStop(0,`rgba(80,0,150,${spa*0.2})`);n1.addColorStop(1,'transparent');
+    ctx.fillStyle=n1;ctx.fillRect(0,0,W,H);
+    ctx.save();ctx.globalAlpha=spa*0.7;
+    const pg=ctx.createRadialGradient(W*0.85,H*0.15,0,W*0.85,H*0.15,45);
+    pg.addColorStop(0,'#e8a060');pg.addColorStop(0.6,'#c06020');pg.addColorStop(1,'rgba(80,30,0,0)');
+    ctx.fillStyle=pg;ctx.beginPath();ctx.arc(W*0.85,H*0.15,45,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle=`rgba(200,150,80,${spa*0.5})`;ctx.lineWidth=3;
+    ctx.beginPath();ctx.ellipse(W*0.85,H*0.15,65,12,-0.3,0,Math.PI*2);ctx.stroke();
+    ctx.restore();
+  }
+
+  // 高度計
+  {
+    const iH=110,iW=6,iX=W-15,iY=H/2-55;
+    ctx.fillStyle='rgba(255,255,255,0.1)';ctx.roundRect(iX,iY,iW,iH,3);ctx.fill();
+    const fH=iH*alt;
+    const ag=ctx.createLinearGradient(0,iY+iH,0,iY);
+    ag.addColorStop(0,'#44cc44');ag.addColorStop(0.4,'#4488ff');ag.addColorStop(0.75,'#8833ff');ag.addColorStop(1,'#fff');
+    ctx.fillStyle=ag;ctx.roundRect(iX,iY+iH-fH,iW,fH,3);ctx.fill();
+    ctx.font='11px sans-serif';ctx.textAlign='center';ctx.fillText('🚀',iX+iW/2,iY-13);
+  }
+
+  // トランポリン
+  trampolines.forEach(t=>{
+    const b=t.bounce;ctx.save();ctx.translate(t.x,t.y);
+    if(t.type==='spring'){
+      for(let i=0;i<4;i++){const sx=-t.w/2+(t.w/3)*i+t.w/6;ctx.fillStyle='#ff4488';ctx.fillRect(sx-3,0,6,15+b*5);}
+      const g=ctx.createLinearGradient(-t.w/2,-8,t.w/2,8);g.addColorStop(0,'#ff2080');g.addColorStop(0.5,'#ff60c0');g.addColorStop(1,'#ff2080');
+      ctx.fillStyle=g;ctx.shadowColor='#ff4488';
+    } else {
+      ctx.fillStyle='#0088cc';ctx.fillRect(-t.w/2+5,0,8,12+b*3);ctx.fillRect(t.w/2-13,0,8,12+b*3);
+      const g=ctx.createLinearGradient(-t.w/2,-8,t.w/2,8);g.addColorStop(0,'#0088cc');g.addColorStop(0.5,'#00ccff');g.addColorStop(1,'#0088cc');
+      ctx.fillStyle=g;ctx.shadowColor='#00ccff';
+    }
+    ctx.shadowBlur=18;
+    ctx.beginPath();ctx.ellipse(0,-b*3,t.w/2,14-b*4,0,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='rgba(255,255,255,0.25)';
+    ctx.beginPath();ctx.ellipse(0,-(14-b*4)*0.3-b*3,t.w/2*0.7,(14-b*4)*0.3,0,0,Math.PI*2);ctx.fill();
+    ctx.restore();
+  });
+
+  // コイン
+  coins.forEach(c=>{
+    const sx=Math.cos(c.angle);ctx.save();ctx.translate(c.x,c.y);ctx.scale(sx,1);
+    ctx.shadowColor='#ffd700';ctx.shadowBlur=15;ctx.fillStyle='#ffd700';
+    ctx.beginPath();ctx.arc(0,0,c.r,0,Math.PI*2);ctx.fill();
+    ctx.shadowBlur=0;ctx.fillStyle='#ffaa00';ctx.font='bold 12px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('¥',0,0);
+    ctx.restore();
+  });
+
+  // パーティクル
+  particles.forEach(p=>{ ctx.globalAlpha=p.alpha;ctx.fillStyle=p.color;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1; });
+
+  // キャラクター（ドット絵・キャッシュ済み）
+  const ch=curChar();
+  ctx.save();
+  ctx.translate(hero.x,hero.y);
+  ctx.scale(1+(1-hero.squish)*0.5,hero.squish);
+  const alpha=(hero.invincible>0&&Math.floor(hero.invincible/5)%2===0)?0.3:1;
+  // ジャンプトレイル（グローなし・軽量）
+  if(hero.vy<-5){
+    for(let i=3;i>=1;i--){
+      drawPixelChar(ch,0,i*13,3,Math.max(0,0.2-i*0.05));
+    }
+  }
+  // 本体（グローあり）
+  drawPixelChar(ch,0,0,3,alpha,ch.c);
+  ctx.restore();
+
+  // スコアポップアップ
+  scorePopups.forEach(p=>{
+    ctx.save();ctx.globalAlpha=p.alpha;ctx.font='bold 15px "M PLUS Rounded 1c"';ctx.textAlign='center';
+    ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;ctx.fillText(p.text,p.x,p.y);ctx.restore();
+  });
+
+  // 上端フェード
+  const tg=ctx.createLinearGradient(0,0,0,65);tg.addColorStop(0,'rgba(0,0,0,0.45)');tg.addColorStop(1,'transparent');
+  ctx.fillStyle=tg;ctx.fillRect(0,0,W,65);
+}
+
+function endGame(){
+  gameRunning=false;
+  stopBGM();
+  seGameOver();
+  if(score>highScore)highScore=score;
+  const mult=coinMult();
+  const earned=Math.max(1,Math.floor(score/100*mult));
+  playerCoins+=earned;
+  document.getElementById('finalScore').textContent=score;
+  document.getElementById('highScoreDisplay').textContent=`ハイスコア: ${highScore}`;
+  document.getElementById('earnedCoins').textContent=`🪙 +${earned} コイン獲得！（ボーナス ×${mult.toFixed(1)}）`;
+  showScreen('screenGameover');
+  refreshTitle();
+}
+
+refreshTitle();
+updateTitlePixelArt();
+</script>
+</body>
+</html>
